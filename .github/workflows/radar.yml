@@ -18,6 +18,12 @@ on:
     # the cycle is idempotent and the concurrency group keeps runs from overlapping.
     - cron: "12,42 * * * *"
   workflow_dispatch:
+    inputs:
+      task:
+        description: "cycle = the usual run; digest-now = build and send today's digest right away"
+        type: choice
+        default: cycle
+        options: [cycle, digest-now]
 
 concurrency:
   group: radar-state   # one writer to the state branch at a time
@@ -70,7 +76,13 @@ jobs:
           fi
 
       - name: Cycle
+        if: inputs.task != 'digest-now'
         run: node src/cli.ts cycle
+
+      # A digest sent this way counts as today's: the evening run will not send a second one.
+      - name: Digest now
+        if: inputs.task == 'digest-now'
+        run: node src/cli.ts digest && node src/cli.ts publish
 
       - name: Latest texts (log)
         if: always()
