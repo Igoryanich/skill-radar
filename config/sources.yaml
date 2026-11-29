@@ -1,0 +1,83 @@
+# Source registry. Edit freely: the file is synced into the DB on every run;
+# a source removed here is disabled (its history is kept).
+#
+# kind      — collector: github_trending | github_search | hn | reddit | rss | telegram | skills_sh | catalog | github_list
+# platform  — where it is from (shown to the model): github | hn | reddit | producthunt | press | telegram | blog | skills | catalog
+#             skills + catalog are context only and do not count as independent platforms (listings, gameable counters).
+# focused   — true = a skills-only source, no keyword pre-filter; false = general source, only on-topic items are kept
+#             (projects.looksOnTopic: SKILL.md, Claude Code, MCP server, plugin…)
+#
+# Every source below was checked live on 2026-11-29 (from a home IP; Actions may differ — see `node src/cli.ts sources`).
+# Quote any `name` containing " #" (YAML comment).
+
+sources:
+  # ── GitHub: young repos by topic (Search API; Actions' token: 30 searches/min) ───────────────────────────
+  # Query = created:>(today − GITHUB_YOUNG_DAYS) stars:>GITHUB_MIN_STARS + the extra below. Counts on 2026-11-29
+  # (≥10★, last 14 days): claude-skills 39, agent-skills 118, claude-skill 16, claude-code-skills 3,
+  # skill in:name+claude-code 26, SKILL.md in readme 309, mcp-server 47, claude-code-plugin 32, codex-skills 5.
+  - { key: gh-skills-claude, name: "GitHub young repos: topic:claude-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-skills" } }
+  - { key: gh-skills-agent, name: "GitHub young repos: topic:agent-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:agent-skills" } }
+  - { key: gh-skills-claude1, name: "GitHub young repos: topic:claude-skill", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-skill" } }
+  - { key: gh-skills-cc, name: "GitHub young repos: topic:claude-code-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-code-skills" } }
+  - { key: gh-skills-name, name: "GitHub young repos: skill in name + topic:claude-code", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "skill in:name topic:claude-code" } }
+  - { key: gh-skills-readme, name: "GitHub young repos: SKILL.md + claude in readme", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "\"SKILL.md\" claude in:readme" } }
+  - { key: gh-codex-skills, name: "GitHub young repos: topic:codex-skills", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:codex-skills" } }
+  - { key: gh-mcp-server, name: "GitHub young repos: topic:mcp-server", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:mcp-server" } }
+  - { key: gh-cc-plugin, name: "GitHub young repos: topic:claude-code-plugin", kind: github_search, platform: github, url: "https://api.github.com/search/repositories", focused: true, config: { query: "topic:claude-code-plugin" } }
+
+  # GitHub Trending (general — only on-topic repos are kept): catches big skill packs that reach the front page.
+  - { key: gh-trending-daily, name: GitHub Trending (daily), kind: github_trending, platform: github, url: "https://github.com/trending?since=daily" }
+  - { key: gh-trending-weekly, name: GitHub Trending (weekly), kind: github_trending, platform: github, url: "https://github.com/trending?since=weekly" }
+
+  # ── skills.sh (see collectors/skills.ts): installs are gamed by clone farms, so these are context only ──────
+  - { key: skills-sh-trending, name: skills.sh trending (24h), kind: skills_sh, platform: skills, url: "https://www.skills.sh/trending", focused: true }
+  # Last hour vs the same hour yesterday; only rows with ≥ 20 installs/hour are kept (often none at night).
+  - { key: skills-sh-hot, name: skills.sh hot (last hour), kind: skills_sh, platform: skills, url: "https://www.skills.sh/hot", focused: true }
+  # All-time list with 8 weeks of installs and the site's "official" flag; only rows rising this week are kept.
+  - { key: skills-sh-all, name: skills.sh all-time (rising this week), kind: skills_sh, platform: skills, url: "https://www.skills.sh/", focused: true }
+  # Not used: /official (6 900 rows, no per-skill counters — official owners are in projects.ts), /packs, /audits.
+
+  # ── Other catalogues (collectors/catalog.ts) ───────────────────────────────────────────────────────────────
+  # claudemarketplaces.com: Claude Code plugin marketplaces, newly discovered in the last 3 days, most-starred first.
+  - { key: claudemarketplaces, name: claudemarketplaces.com (new marketplaces), kind: catalog, platform: catalog, url: "https://claudemarketplaces.com/api/marketplaces", focused: true, config: { format: claudemarketplaces, days: 3, top: 20 } }
+  # skillsmp.com: recently updated skills (limit ≤ 48). DISABLED: its bot protection answers 403 to Node's HTTP
+  # client (curl gets 200 from the same IP, 2026-11-29) — a block we do not try to get around. The parser stays
+  # (catalog.ts, tested) in case the site opens an API.
+  - { key: skillsmp, name: skillsmp.com (recently updated), kind: catalog, platform: catalog, url: "https://skillsmp.com/api/skills?sortBy=recent&limit=48", focused: true, enabled: false, config: { format: skillsmp, min_stars: 20 } }
+
+  # ── Awesome lists: README compared with the previous run, new GitHub repo links become sightings ─────────────
+  # (their commit feeds only carry commit messages). First run = baseline, nothing is emitted.
+  - { key: list-anthropic-skills, name: "anthropics/skills (official skills)", kind: github_list, platform: catalog, url: "https://github.com/anthropics/skills", focused: true }
+  - { key: list-awesome-agent-skills, name: VoltAgent/awesome-agent-skills, kind: github_list, platform: catalog, url: "https://github.com/VoltAgent/awesome-agent-skills", focused: true }
+  - { key: list-awesome-claude-skills, name: ComposioHQ/awesome-claude-skills, kind: github_list, platform: catalog, url: "https://github.com/ComposioHQ/awesome-claude-skills", focused: true }
+  - { key: list-awesome-claude-code, name: hesreallyhim/awesome-claude-code, kind: github_list, platform: catalog, url: "https://github.com/hesreallyhim/awesome-claude-code", focused: true }
+  - { key: list-claude-plugins-official, name: anthropics/claude-plugins-official, kind: github_list, platform: catalog, url: "https://github.com/anthropics/claude-plugins-official", focused: true }
+  - { key: list-awesome-mcp-servers, name: punkpeye/awesome-mcp-servers, kind: github_list, platform: catalog, url: "https://github.com/punkpeye/awesome-mcp-servers", focused: true }
+
+  # ── Discussions ─────────────────────────────────────────────────────────────────────────────────────────
+  # HN Algolia, last ITEM_WINDOW_HOURS (72 h). On 2026-11-29: "skill" 15 stories, "Claude Code" 10, "MCP" 14.
+  - { key: hn-skill, name: "HN: skill", kind: hn, platform: hn, url: "https://hn.algolia.com/api/v1/search?query=skill&tags=story", config: { min_points: 5 } }
+  - { key: hn-claude-code, name: "HN: Claude Code", kind: hn, platform: hn, url: "https://hn.algolia.com/api/v1/search?query=%22Claude%20Code%22&tags=story", config: { min_points: 5 } }
+  - { key: hn-mcp, name: "HN: MCP", kind: hn, platform: hn, url: "https://hn.algolia.com/api/v1/search?query=MCP&tags=story", config: { min_points: 5 } }
+  - { key: hn-show, name: Show HN, kind: hn, platform: hn, url: "https://hn.algolia.com/api/v1/search?tags=show_hn", config: { min_points: 10 } }
+
+  # Reddit: ONE combined multireddit request per run (collect.ts HOST_SOURCES_PER_RUN). DISABLED: since 2026-11-17
+  # anonymous Reddit RSS and JSON answer 404 from GitHub Actions (vibe-radar: 554 failures in a row; osint-radar
+  # the same) and 429 from a home IP. Re-enable when Reddit access works again (or with an API app/token).
+  - { key: r-skills-multi, name: "r/ClaudeAI+ClaudeCode+cursor+vibecoding+AI_Agents", kind: reddit, platform: reddit, url: "https://www.reddit.com/r/ClaudeAI+ClaudeCode+cursor+vibecoding+AI_Agents/top/.rss?t=day&limit=100", focused: true, enabled: false }
+
+  # Product Hunt (Atom feed of the day's launches; general — only on-topic launches are kept).
+  - { key: producthunt, name: Product Hunt, kind: rss, platform: producthunt, url: "https://www.producthunt.com/feed" }
+  # Simon Willison writes about skills and MCP often; general feed, keyword-filtered.
+  - { key: simonw, name: Simon Willison, kind: rss, platform: blog, url: "https://simonwillison.net/atom/everything/" }
+
+  # ── Telegram channels (public web preview t.me/s/<name>; context only). Checked 2026-11-29. ─────────────────
+  # Topic channels (all posts considered):
+  - { key: tg-claudedevolper, name: "claude dev (Claude Code, вайб-кодинг) — 5.9K", kind: telegram, platform: telegram, url: "https://t.me/claudedevolper", focused: true }
+  - { key: tg-anticodeguy, name: "Anticodeguy (Claude Code, Codex, skills) — 0.6K", kind: telegram, platform: telegram, url: "https://t.me/anticodeguy", focused: true }
+  - { key: tg-learning-stones, name: "Обучаем Камни — 0.7K", kind: telegram, platform: telegram, url: "https://t.me/learning_stones", focused: true }
+  - { key: tg-vibe-coding, name: "Вайб-кодинг по Чуйкову — 6.6K", kind: telegram, platform: telegram, url: "https://t.me/vibe_coding", focused: true }
+  # Big general AI channels: only on-topic posts are kept (a mention here = reach beyond the niche).
+  - { key: tg-ai-newz, name: "эйай ньюз — 99K", kind: telegram, platform: telegram, url: "https://t.me/ai_newz" }
+  - { key: tg-data-secrets, name: "Data Secrets — 97K", kind: telegram, platform: telegram, url: "https://t.me/data_secrets" }
+  - { key: tg-llm-under-hood, name: "LLM под капотом — 31K", kind: telegram, platform: telegram, url: "https://t.me/llm_under_hood" }

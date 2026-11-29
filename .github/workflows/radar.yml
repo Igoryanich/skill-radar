@@ -1,0 +1,95 @@
+name: radar
+
+# Skill Radar: a full cycle every 30 min (collect → refresh repos → candidates → AI scan → posts → daily digest
+# after 21:00 Helsinki, weekly top on Sundays → publish → prune). Frequent runs matter: 24h/72h velocity is
+# computed from our own snapshots of star/point counters.
+# State (SQLite) lives on the `state` branch as a single force-pushed commit, so history never grows.
+# Keep the repo public: Actions minutes are then free and unlimited (a private repo shares 2000 min/month
+# with your other private repos).
+#
+# Repository secrets:   GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL_ID   (optional: GEMINI_PAID_API_KEY)
+# Repository variables: DRY_RUN (default true — set to false to start posting), CHANNEL_NAME,
+#                       PAID_DAILY_BUDGET_EUR, MAX_POSTS_PER_DAY (default 12), POST_MIN_PLATFORMS (default 2),
+#                       POST_THRESHOLD (default 6), MIN_POST_GAP_MINUTES (default 55)
+
+on:
+  schedule:
+    # GitHub drops many scheduled runs (2 of 8 fired overnight on 2026-10-20), so ask twice an hour;
+    # the cycle is idempotent and the concurrency group keeps runs from overlapping.
+    - cron: "12,42 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: radar-state   # one writer to the state branch at a time
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write   # each run starts the next one (see the last step)
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_PAID_API_KEY: ${{ secrets.GEMINI_PAID_API_KEY }}
+      PAID_DAILY_BUDGET_EUR: ${{ vars.PAID_DAILY_BUDGET_EUR || '0.24' }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHANNEL_ID: ${{ secrets.TELEGRAM_CHANNEL_ID }}
+      CHANNEL_NAME: ${{ vars.CHANNEL_NAME || '' }}
+      MAX_POSTS_PER_DAY: ${{ vars.MAX_POSTS_PER_DAY || '' }}
+      POST_MIN_PLATFORMS: ${{ vars.POST_MIN_PLATFORMS || '' }}
+      POST_THRESHOLD: ${{ vars.POST_THRESHOLD || '' }}
+      MIN_POST_GAP_MINUTES: ${{ vars.MIN_POST_GAP_MINUTES || '' }}
+      DRY_RUN: ${{ vars.DRY_RUN || 'true' }}
+      # The workflow's own token: higher GitHub Search/API limits for the collectors.
+      GITHUB_TOKEN: ${{ github.token }}
+      DATABASE_PATH: data/radar.db
+    steps:
+      - name: Note the start time
+        run: echo "RUN_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --omit=dev
+
+      - name: Restore state
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin state 2>/dev/null; then
+            git show origin/state:radar.db > data/radar.db
+            echo "restored $(du -h data/radar.db | cut -f1)"
+          else
+            echo "no state branch yet — starting fresh"
+          fi
+
+      - name: Cycle
+        run: node src/cli.ts cycle
+
+      - name: Latest texts (log)
+        if: always()
+        run: node src/cli.ts posts 5 || true
+
+      - name: Save state
+        if: always()
+        run: bash scripts/save-state.sh "${{ github.token }}" "${{ github.repository }}"
+
+      # GitHub's cron fired only every ~5 hours for this repo (2026-10-20/21), so the runs chain themselves
+      # (approved by the owner on 2026-10-21): each run starts the next ~30 min after its own start.
+      # workflow_dispatch from GITHUB_TOKEN is allowed to start a run. The concurrency group keeps a single
+      # chain (a newer pending run replaces an older one), and the cron above restarts the chain if it breaks.
+      # To stop it: disable the workflow (Actions → radar → ⋯ → Disable workflow).
+      - name: Start the next run
+        if: always() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          wait=$(( 1800 - ($(date +%s) - RUN_STARTED) ))
+          if [ "$wait" -gt 0 ]; then echo "next run in ${wait}s"; sleep "$wait"; fi
+          gh workflow run radar.yml --ref main -R "${{ github.repository }}"

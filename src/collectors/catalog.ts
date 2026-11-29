@@ -1,0 +1,155 @@
+import { z } from "zod";
+import { fetchText } from "../http.ts";
+import { parseDate } from "../util.ts";
+import type { Collector, CollectorState, RawItem } from "./types.ts";
+
+// ── Skill / plugin directories other than skills.sh (platform "catalog", context only) ────────────────────────
+// A listing links to the repo, so the repo becomes a project and its stars are measured by refresh as usual.
+// Catalogue counters are not trusted as velocity: claudemarketplaces / skillsmp show the repo's star count,
+// which star farms inflate (morluto/rea: 477 000 stars two weeks after creation, Nov 2026).
+
+const ghRepo = (u: string) => /^https:\/\/github\.com\/([\w.-]+)\/([\w.-]+)/.exec(u);
+
+// claudemarketplaces.com/api/marketplaces (checked 2026-11-29): one JSON array, ~2 800 Claude Code plugin
+// marketplaces (repos with .claude-plugin/marketplace.json), each with discoveredAt and the repo's stars.
+// News = recently discovered; most-starred first.
+const cmSchema = z.array(
+  z.object({
+    repo: z.string(),
+    description: z.string().nullable().optional(),
+    categories: z.array(z.string()).optional(),
+    createdAt: z.string().optional(),
+    discoveredAt: z.string().optional(),
+    pluginCount: z.number().optional(),
+    stars: z.number().optional(),
+  }),
+);
+
+export function parseClaudeMarketplaces(jsonText: string, opts: { days: number; top: number }, now = Date.now()): RawItem[] {
+  const since = now - opts.days * 86400_000;
+  return cmSchema
+    .parse(JSON.parse(jsonText))
+    .filter((m) => /^[\w.-]+\/[\w.-]+$/.test(m.repo) && Date.parse(m.discoveredAt ?? m.createdAt ?? "") >= since)
+    .sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0))
+    .slice(0, opts.top)
+    .map((m) => {
+      const link = `https://github.com/${m.repo}`;
+      return {
+        url: `https://claudemarketplaces.com/plugins/${m.repo}`,
+        title: `${m.repo} — new Claude Code plugin marketplace on claudemarketplaces.com`,
+        text: [
+          m.description ?? "",
+          `${m.pluginCount ?? 1} plugin(s)`,
+          m.categories?.length ? `Categories: ${m.categories.join(", ")}` : "",
+        ].filter(Boolean).join(" · "),
+        author: m.repo.split("/")[0],
+        link,
+        links: [link],
+        createdAt: parseDate(m.discoveredAt ?? m.createdAt),
+        metrics: {},
+        installCommands: [`/plugin marketplace add ${m.repo}`],
+      };
+    });
+}
+
+// skillsmp.com/api/skills?sortBy=recent&limit=48 (checked 2026-11-29; limit is capped at 48; a bare
+// "Mozilla/5.0" user agent gets 403, ours gets 200 — from an Actions IP it may still be refused).
+const smpSchema = z.object({
+  skills: z.array(
+    z.object({
+      name: z.string(),
+      author: z.string().optional(),
+      description: z.string().nullable().optional(),
+      githubUrl: z.string(),
+      stars: z.number().optional(),
+      updatedAt: z.number().optional(),
+    }),
+  ),
+});
+
+export function parseSkillsMp(jsonText: string, opts: { minStars: number }): RawItem[] {
+  return smpSchema.parse(JSON.parse(jsonText)).skills.flatMap((s) => {
+    const m = ghRepo(s.githubUrl);
+    if (!m || (s.stars ?? 0) < opts.minStars) return [];
+    const link = `https://github.com/${m[1]}/${m[2]}`;
+    return [{
+      url: `https://skillsmp.com/skills/${m[1]}/${m[2]}/${s.name}`,
+      title: `${m[2]} — skill «${s.name}» on skillsmp.com (recently updated)`,
+      text: (s.description ?? "").slice(0, 600),
+      author: s.author ?? m[1],
+      link,
+      links: [link, s.githubUrl],
+      createdAt: s.updatedAt ? new Date(s.updatedAt * 1000).toISOString() : null,
+      metrics: {},
+    }];
+  });
+}
+
+export const catalogCollector: Collector = {
+  async collect(source) {
+    const cfg = JSON.parse(source.config || "{}") as { format?: string; days?: number; top?: number; min_stars?: number };
+    const { text } = await fetchText(source.url, { headers: { Accept: "application/json" }, timeoutMs: 45_000, maxBytes: 15_000_000 });
+    if (cfg.format === "claudemarketplaces") return parseClaudeMarketplaces(text, { days: cfg.days ?? 3, top: cfg.top ?? 20 });
+    if (cfg.format === "skillsmp") return parseSkillsMp(text, { minStars: cfg.min_stars ?? 20 });
+    throw new Error(`catalog: unknown format ${cfg.format}`);
+  },
+};
+
+// ── Awesome lists (anthropics/skills, VoltAgent/awesome-agent-skills…) ───────────────────────────────────────
+// Their commit feeds carry only commit messages ("Add foo (#123)"), not the added repo, so the README itself is
+// read and compared with the previous run: every GitHub repo link that appeared since then is a new listing.
+// The first run only records the baseline (otherwise all ~400 links of a list would arrive at once).
+
+const LIST_LINK = /https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/g;
+
+export function repoLinks(markdown: string, self: string): string[] {
+  const out = new Set<string>();
+  for (const m of markdown.matchAll(LIST_LINK)) {
+    const repo = `${m[1]}/${m[2].replace(/\.git$/, "")}`.toLowerCase();
+    if (repo === self.toLowerCase() || /^(orgs|topics|sponsors|features|marketplace|apps)\//.test(repo)) continue;
+    out.add(repo);
+  }
+  return [...out];
+}
+
+/** Lines of the list around a link: the list's own one-line description of the new entry. */
+function lineFor(markdown: string, repo: string): string {
+  const line = markdown.split("\n").find((l) => l.toLowerCase().includes(`github.com/${repo}`)) ?? "";
+  return line.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`#>|-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 400);
+}
+
+export function diffList(markdown: string, list: string, state: CollectorState): RawItem[] {
+  const now = repoLinks(markdown, list);
+  const prev = state.get();
+  state.set(JSON.stringify(now));
+  if (prev === undefined) return [];
+  const before = new Set(JSON.parse(prev) as string[]);
+  return now
+    .filter((r) => !before.has(r))
+    .slice(0, 30)
+    .map((repo) => {
+      const link = `https://github.com/${repo}`;
+      return {
+        // Its own URL per listing (the repo URL itself belongs to the repo's GitHub sighting).
+        url: `https://github.com/${list}/blob/HEAD/README.md?added=${repo}`,
+        title: `${repo} — newly added to ${list}`,
+        text: lineFor(markdown, repo),
+        author: repo.split("/")[0],
+        link,
+        links: [link],
+        createdAt: new Date().toISOString(),
+        metrics: {},
+      };
+    });
+}
+
+export const githubListCollector: Collector = {
+  async collect(source, _cfg, state) {
+    const m = ghRepo(source.url);
+    if (!m) throw new Error("github_list: url must be https://github.com/owner/repo");
+    const list = `${m[1]}/${m[2]}`;
+    const branch = (JSON.parse(source.config || "{}") as { branch?: string }).branch ?? "HEAD";
+    const { text } = await fetchText(`https://raw.githubusercontent.com/${list}/${branch}/README.md`);
+    return diffList(text, list, state);
+  },
+};
