@@ -28,6 +28,7 @@ export function systemPrompt(cfg: Config, mode: Mode, now = new Date()): string 
     DIGEST_THRESHOLD: String(cfg.DIGEST_THRESHOLD),
     MAX_POSTS_PER_DAY: String(cfg.MAX_POSTS_PER_DAY),
     UPDATE_GROWTH: String(cfg.UPDATE_GROWTH),
+    OLD_SKILL_DAYS: String(cfg.OLD_SKILL_DAYS),
     POST_MAX_CHARS: String(cfg.POST_MAX_CHARS),
     DIGEST_MAX_CHARS: String(cfg.DIGEST_MAX_CHARS),
     DIGEST_TIME: `${String(cfg.DIGEST_HOUR_LOCAL).padStart(2, "0")}:00, ${cfg.TIMEZONE}`,

@@ -39,6 +39,12 @@ export async function runCycle(db: Db, cfg: Config): Promise<Record<string, unkn
     await stage("digest", () => maybeDigest(db, llm, cfg));
     await stage("weekly", () => maybeWeekly(db, llm, cfg));
   } else stats.llm = "GEMINI_API_KEY not set — scan and writing skipped";
+  await stage("telegram", async () => {
+    if (!tg) return { ok: false, problems: ["TELEGRAM_BOT_TOKEN is empty"] };
+    const c = await tg.check(cfg.TELEGRAM_CHANNEL_ID);
+    if (!c.ok) log.error("telegram check failed", { problems: c.problems });
+    return c;
+  });
   await stage("publish", () => drain(db, cfg, tg));
   await stage("health", () => sourceHealth(db));
   await stage("prune", () => prune(db));

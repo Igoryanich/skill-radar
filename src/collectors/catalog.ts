@@ -52,34 +52,43 @@ export function parseClaudeMarketplaces(jsonText: string, opts: { days: number; 
     });
 }
 
-// skillsmp.com/api/skills?sortBy=recent&limit=48 (checked 2026-11-29; limit is capped at 48; a bare
-// "Mozilla/5.0" user agent gets 403, ours gets 200 — from an Actions IP it may still be refused).
-const smpSchema = z.object({
-  skills: z.array(
-    z.object({
-      name: z.string(),
-      author: z.string().optional(),
-      description: z.string().nullable().optional(),
-      githubUrl: z.string(),
-      stars: z.number().optional(),
-      updatedAt: z.number().optional(),
-    }),
-  ),
-});
+// skillsmp.com official API (docs: skillsmp.com/en/docs/api, checked 2026-11-29):
+// /api/v1/skills/search?q=<word>&sortBy=recent&limit=50 — anonymous access allowed (an API key only raises
+// limits), `q` is required, limit ≤ 50. Answer: {"success":true,"data":{"skills":[…],"pagination":…}}.
+// (The site's internal /api/skills is behind bot protection that refuses Node's client — not used.)
+const smpSkills = z.array(
+  z.object({
+    name: z.string(),
+    author: z.string().optional(),
+    description: z.string().nullable().optional(),
+    githubUrl: z.string(),
+    stars: z.number().optional(),
+    updatedAt: z.number().optional(),
+  }),
+);
+const smpSchema = z.union([
+  z.object({ data: z.object({ skills: smpSkills }) }).transform((x) => x.data.skills),
+  z.object({ skills: smpSkills }).transform((x) => x.skills),
+]);
 
 export function parseSkillsMp(jsonText: string, opts: { minStars: number }): RawItem[] {
-  return smpSchema.parse(JSON.parse(jsonText)).skills.flatMap((s) => {
+  // Several skills of one repo are listed separately (plugins/…/skills/x, .agents/skills/x): one item per repo.
+  const seen = new Set<string>();
+  return smpSchema.parse(JSON.parse(jsonText)).flatMap((s) => {
     const m = ghRepo(s.githubUrl);
     if (!m || (s.stars ?? 0) < opts.minStars) return [];
     const link = `https://github.com/${m[1]}/${m[2]}`;
+    if (seen.has(link.toLowerCase())) return [];
+    seen.add(link.toLowerCase());
     return [{
       url: `https://skillsmp.com/skills/${m[1]}/${m[2]}/${s.name}`,
       title: `${m[2]} — skill «${s.name}» on skillsmp.com (recently updated)`,
-      text: (s.description ?? "").slice(0, 600),
+      text: [(s.description ?? "").slice(0, 600), s.updatedAt ? `Updated ${new Date(s.updatedAt * 1000).toISOString().slice(0, 10)}` : ""].filter(Boolean).join(" · "),
       author: s.author ?? m[1],
       link,
       links: [link, s.githubUrl],
-      createdAt: s.updatedAt ? new Date(s.updatedAt * 1000).toISOString() : null,
+      // updatedAt is not a creation date (and the "recent" list lags a few days), so it must not age the item out.
+      createdAt: null,
       metrics: {},
     }];
   });

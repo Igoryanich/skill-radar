@@ -51,6 +51,9 @@ export function postDecision(p: ProjectRow, cfg: Config): { ok: true; update: bo
   const early = s.hype_score >= cfg.EARLY_POST_THRESHOLD && s.stage === "ранний сигнал" && !!v && isAnomalous(v, cfg);
   if (!strong && !early)
     return { ok: false, reason: `hype ${s.hype_score} / ${s.stage} below post threshold (platforms: ${v?.platforms ?? 0}, stars 24h: ${v?.stars_24h ?? 0})` };
+  const age = s.skill?.repo_age_days;
+  if (age !== undefined && age > cfg.OLD_SKILL_DAYS && s.angle !== "big_update")
+    return { ok: false, reason: `repo is ${age} days old and there is no big update — digest only` };
   if (p.post_count === 0) return { ok: true, update: false };
   // A repeat is an update, and only with real news: multiple growth, or a non-metric event after a cooldown.
   if (!s.is_update) return { ok: false, reason: "already posted, model saw no news" };

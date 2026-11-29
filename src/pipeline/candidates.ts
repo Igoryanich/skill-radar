@@ -46,6 +46,8 @@ export interface SkillFacts {
   agents: string[];
   install_commands: string[];
   readme_excerpt?: string;
+  /** Days since the repo was created (GitHub's created_at); absent when unknown. */
+  repo_age_days?: number;
 }
 
 export interface ProjectInput {
@@ -105,12 +107,20 @@ export function suspectInstalls(v: Velocity, cfg: Config): boolean {
 const num = (x: unknown) => (typeof x === "number" ? x : 0);
 const NOT_INDEPENDENT: Platform[] = ["skills", "catalog"];
 
-export function skillFacts(db: Db, key: string, rows: { extra: string }[]): SkillFacts {
+export function skillFacts(
+  db: Db,
+  key: string,
+  rows: { extra: string; platform: Platform; item_created_at: string | null }[],
+  now = Date.now(),
+): SkillFacts {
   const extras = rows.map((r) => json<ItemExtra>(r.extra, {}));
   const readme = key.startsWith("gh:") ? readmeOf(db, key.slice(3)) : null;
   const owner = officialOwner(key);
   const official = !!owner || extras.some((e) => e.official);
+  // The repo itself is the github sighting whose own created_at is known (Search API and the refresh report it).
+  const created = rows.filter((r) => r.platform === "github" && r.item_created_at).map((r) => Date.parse(r.item_created_at!)).sort()[0];
   return {
+    ...(created ? { repo_age_days: Math.max(0, Math.floor((now - created) / 86400_000)) } : {}),
     official,
     ...(official ? { official_by: owner ?? key.slice(key.indexOf(":") + 1).split("/")[0] } : {}),
     agents: readme?.agents ?? [],

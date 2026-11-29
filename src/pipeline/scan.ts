@@ -9,7 +9,7 @@ import { refreshReadmes } from "../readme.ts";
 import { nowIso } from "../util.ts";
 import { buildCandidates, type ProjectInput, type SkillFacts, suspectInstalls, type Velocity } from "./candidates.ts";
 
-export const SCAN_VERSION = 1;
+export const SCAN_VERSION = 2;
 // Oldest scan version whose verdicts follow the current channel concept (the weekly digest looks back 7 days,
 // so it must not drop a week of verdicts every time the prompt version is bumped).
 export const CONCEPT_VERSION = 1;
@@ -139,7 +139,9 @@ export function mergeVelocity(vs: Velocity[]): Velocity {
 
 function mergeSkill(ss: SkillFacts[]): SkillFacts {
   const official = ss.find((s) => s.official);
+  const ages = ss.map((s) => s.repo_age_days).filter((a): a is number => a !== undefined);
   return {
+    ...(ages.length ? { repo_age_days: Math.max(...ages) } : {}),
     official: !!official,
     ...(official?.official_by ? { official_by: official.official_by } : {}),
     agents: [...new Set(ss.flatMap((s) => s.agents))],

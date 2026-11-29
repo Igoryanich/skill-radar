@@ -75,6 +75,9 @@ const schema = z.object({
   // a listing is not a discussion), OR measured star growth of at least POST_MIN_STARS_24H.
   POST_MIN_PLATFORMS: int(2),
   POST_MIN_STARS_24H: int(100),
+  // The channel is about NEW skills: a repo older than this gets its own post only for a big update
+  // (angle big_update). Owner's decision after the first run (2026-11-29: obra/superpowers, a year old, got a post).
+  OLD_SKILL_DAYS: int(60),
   EARLY_POST_THRESHOLD: int(5),
   DIGEST_THRESHOLD: int(4),
   // "Anomalous velocity" (verified from collected metrics) that lets a 5/early-signal skill get its own post.

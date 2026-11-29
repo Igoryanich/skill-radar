@@ -40,10 +40,11 @@ sources:
   # ── Other catalogues (collectors/catalog.ts) ───────────────────────────────────────────────────────────────
   # claudemarketplaces.com: Claude Code plugin marketplaces, newly discovered in the last 3 days, most-starred first.
   - { key: claudemarketplaces, name: claudemarketplaces.com (new marketplaces), kind: catalog, platform: catalog, url: "https://claudemarketplaces.com/api/marketplaces", focused: true, config: { format: claudemarketplaces, days: 3, top: 20 } }
-  # skillsmp.com: recently updated skills (limit ≤ 48). DISABLED: its bot protection answers 403 to Node's HTTP
-  # client (curl gets 200 from the same IP, 2026-11-29) — a block we do not try to get around. The parser stays
-  # (catalog.ts, tested) in case the site opens an API.
-  - { key: skillsmp, name: skillsmp.com (recently updated), kind: catalog, platform: catalog, url: "https://skillsmp.com/api/skills?sortBy=recent&limit=48", focused: true, enabled: false, config: { format: skillsmp, min_stars: 20 } }
+  # skillsmp.com official API v1 (anonymous; `q` required, limit ≤ 50): recently updated skills per search word.
+  # (Its internal /api/skills refuses Node's client with 403 — bot protection, not used.)
+  - { key: skillsmp, name: "skillsmp.com: recent «skill»", kind: catalog, platform: catalog, url: "https://skillsmp.com/api/v1/skills/search?q=skill&sortBy=recent&limit=50", focused: true, config: { format: skillsmp, min_stars: 20 } }
+  - { key: skillsmp-mcp, name: "skillsmp.com: recent «mcp»", kind: catalog, platform: catalog, url: "https://skillsmp.com/api/v1/skills/search?q=mcp&sortBy=recent&limit=50", focused: true, config: { format: skillsmp, min_stars: 20 } }
+  - { key: skillsmp-claude, name: "skillsmp.com: recent «claude»", kind: catalog, platform: catalog, url: "https://skillsmp.com/api/v1/skills/search?q=claude&sortBy=recent&limit=50", focused: true, config: { format: skillsmp, min_stars: 20 } }
 
   # ── Awesome lists: README compared with the previous run, new GitHub repo links become sightings ─────────────
   # (their commit feeds only carry commit messages). First run = baseline, nothing is emitted.

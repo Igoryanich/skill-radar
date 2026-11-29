@@ -30,8 +30,11 @@ Differences from vibe-radar:
   not count as independent platforms (`candidates.NOT_INDEPENDENT`) — listings are not discussion, counters are gamed.
 - `collectors/skills.ts` reads three skills.sh pages (trending 24h / hot 1h / all-time with weeklyInstalls and
   isOfficial), drops clone farms, and passes the site's install command `npx skills add https://github.com/<repo>
-  --skill <id>` as collected data. `collectors/catalog.ts`: claudemarketplaces API, skillsmp (disabled), awesome-list
+  --skill <id>` as collected data. `collectors/catalog.ts`: claudemarketplaces API, skillsmp official API v1
+  (`/api/v1/skills/search`, anonymous, `q` required — its internal `/api/skills` refuses Node with 403), awesome-list
   README diff (`github_list`, baseline on first run, state in kv `collector:<key>`).
+- Every cycle runs a read-only Telegram check (`Telegram.check`: getMe/getChat/getChatMember, also in DRY_RUN);
+  a failure is logged as `telegram check failed` and shown in `runs.stats.telegram`. CLI: `node src/cli.ts tg-check`.
 - `items.extra` = `{official, install}` from catalogues; `readmes` table = excerpt, install commands found verbatim
   in README code, agents named. Both feed `ProjectInput.skill` (`SkillFacts`).
 - Big-company skills are **in scope** (unlike vibe-radar) but flagged: `projects.OFFICIAL_OWNERS` or the catalogue's
@@ -46,7 +49,8 @@ Differences from vibe-radar:
   (`textcheck.unknownCommands`). Official skill without «официальный» → rejected.
 - Post thresholds in code (`postDecision`): score ≥ POST_THRESHOLD (6) **and** independent reach (≥ POST_MIN_PLATFORMS
   platforms, or measured stars_24h ≥ POST_MIN_STARS_24H); or an early signal ≥ EARLY_POST_THRESHOLD (5) with anomalous
-  measured speed. `skip`/`needs_check` never post. Repeat = ≥ UPDATE_GROWTH (3×) or a big update after the cooldown,
+  measured speed. New skills first (owner, after the first run): a repo older than OLD_SKILL_DAYS (60,
+  `skill.repo_age_days`) gets its own post only with `angle: big_update`. `skip`/`needs_check` never post. Repeat = ≥ UPDATE_GROWTH (3×) or a big update after the cooldown,
   as a reply to the original post.
 - Gamed installs (`candidates.suspectInstalls`: installs ≥ SUSPECT_INSTALLS with repo stars < SUSPECT_MAX_STARS) are
   forced to `needs_check` in `applyScan`. Scam is never posted.

@@ -25,7 +25,8 @@ const HELP = `Usage: node src/cli.ts <command>
   posts [n]           print the latest n generated texts
   projects [n]        print the latest scan verdicts
   prompt [mode]       print the filled system prompt (scan | single_post | daily_digest | weekly_digest)
-  sources             source health table`;
+  sources             source health table
+  tg-check            does the bot see the channel, may it post and pin (read-only, posts nothing)`;
 
 const [cmd = "help", ...args] = process.argv.slice(2);
 
@@ -80,6 +81,11 @@ try {
     case "prompt":
       console.log(systemPrompt(config, (args[0] as "scan") ?? "scan"));
       break;
+    case "tg-check": {
+      const t = tg();
+      console.log(t ? await t.check(config.TELEGRAM_CHANNEL_ID) : { ok: false, problems: ["TELEGRAM_BOT_TOKEN is empty"] });
+      break;
+    }
     case "sources":
       console.table(db.all("SELECT key, kind, enabled, total_items AS items, consecutive_failures AS fails, substr(last_error, 1, 60) AS error FROM sources ORDER BY id"));
       break;
