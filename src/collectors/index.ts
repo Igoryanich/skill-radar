@@ -1,4 +1,5 @@
 import { catalogCollector, githubListCollector } from "./catalog.ts";
+import { inboxCollector } from "./inbox.ts";
 import { githubSearchCollector, githubTrendingCollector } from "./github.ts";
 import { rssCollector, telegramCollector } from "./rss.ts";
 import { skillsShCollector } from "./skills.ts";
@@ -17,4 +18,5 @@ export const collectors: Record<SourceKind, Collector> = {
   skills_sh: skillsShCollector,
   catalog: catalogCollector,
   github_list: githubListCollector,
+  inbox: inboxCollector,
 };

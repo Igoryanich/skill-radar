@@ -2,7 +2,7 @@ import type { Config } from "../config.ts";
 
 export type SourceKind =
   | "github_trending" | "github_search" | "hn" | "reddit" | "huggingface" | "rss" | "telegram" | "bluesky" | "skills_sh"
-  | "catalog" | "github_list";
+  | "catalog" | "github_list" | "inbox";
 
 // "skills" = skills.sh listings, "catalog" = other skill/plugin directories and awesome lists. Both are context only:
 // a listing is not an independent discussion, and catalogue counters are easy to game.

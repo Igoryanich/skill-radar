@@ -67,6 +67,10 @@ sources:
   # the same) and 429 from a home IP. Re-enable when Reddit access works again (or with an API app/token).
   - { key: r-skills-multi, name: "r/ClaudeAI+ClaudeCode+cursor+vibecoding+AI_Agents", kind: reddit, platform: reddit, url: "https://www.reddit.com/r/ClaudeAI+ClaudeCode+cursor+vibecoding+AI_Agents/top/.rss?t=day&limit=100", focused: true, enabled: false }
 
+  # Reddit by hand: once a day an AI session reads the subreddits in the owner's browser and commits
+  # inbox/<date>-reddit.json (collectors/inbox.ts). Snapshot counters, no 24h deltas.
+  - { key: inbox-reddit, name: "Reddit (manual daily pass)", kind: inbox, platform: reddit, url: "file://inbox/reddit", focused: true }
+
   # Product Hunt (Atom feed of the day's launches; general — only on-topic launches are kept).
   - { key: producthunt, name: Product Hunt, kind: rss, platform: producthunt, url: "https://www.producthunt.com/feed" }
   # Simon Willison writes about skills and MCP often; general feed, keyword-filtered.

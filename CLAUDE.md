@@ -86,8 +86,11 @@ the `state` branch and force-pushed back as a single commit (`scripts/save-state
 - New source: verify the URL live first, add to `config/sources.yaml`, check with `node src/cli.ts collect <key>` +
   `sources`. Node's fetch may be refused where curl is not (skillsmp: bot protection) — test from code, and do not
   try to get around bot protection.
-- Reddit: disabled since anonymous access answers 404 from Actions (2026-11-17, all sister projects). If re-enabled,
-  only one combined request per run (`collect.HOST_SOURCES_PER_RUN`).
+- Reddit: the automatic source is disabled (anonymous access answers 404 from Actions since 2026-11-17, all sister
+  projects; reddit.com is also blocked for the agent browsers — do not work around it with mirrors or proxies).
+  Instead the owner saves the old.reddit listing (Ctrl+S) once a day; `node src/cli.ts inbox-reddit <file>` keeps
+  on-topic posts (`inbox.parseOldRedditListing`) in `inbox/<date>-reddit.json`, committed to main; source
+  `inbox-reddit` (`collectors/inbox.ts`) reads the last 3 days of files every run. Snapshot counters only.
 - Thresholds (`POST_*`, `ANOMALY_*`, `SUSPECT_*`, `preScore` divisors, skills.sh `HOT_MIN_INSTALLS_1H` /
   `WEEK_MIN_INSTALLS`) are first guesses from one day of observation (2026-11-29); recalibrate from a week of real
   verdicts, not from intuition.

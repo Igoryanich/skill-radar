@@ -1,0 +1,54 @@
+{
+ "source": "reddit",
+ "collected_at": "2026-11-29T16:09:08.602Z",
+ "items": [
+  {
+   "url": "https://www.reddit.com/r/ClaudeCode/comments/1y7wlp1/i_distilled_boriss_28minute_claude_code_guide/",
+   "title": "I distilled Boris's 28-minute Claude Code guide into one /claude-ready setup skill instead of a 400-line CLAUDE.md (open-source repo)",
+   "text": "[Built with Claude]",
+   "author": "shifu_legend",
+   "subreddit": "ClaudeCode",
+   "created_at": "2026-11-28T21:06:59.000Z",
+   "upvotes": 100,
+   "comments": 4,
+   "links": [
+    "https://github.com/shifulegend/claude-ready"
+   ]
+  },
+  {
+   "url": "https://www.reddit.com/r/ClaudeAI/comments/1y7u2nn/i_checked_what_the_top_20_mcp_servers_actually_do/",
+   "title": "I checked what the top 20 MCP servers actually do on startup (Figma, context7, Chrome DevTools, Serena, Playwright, etc.)",
+   "text": "[MCP]",
+   "author": "helsenki",
+   "subreddit": "ClaudeAI",
+   "created_at": "2026-11-28T19:18:12.000Z",
+   "upvotes": 21,
+   "comments": 14,
+   "links": []
+  },
+  {
+   "url": "https://www.reddit.com/r/ClaudeCode/comments/1y82flu/i_want_to_understand_whether_a_team_of_agents_is/",
+   "title": "I want to understand whether a team of agents is better, or an agent with multiple skills.",
+   "text": "[Built with Claude]",
+   "author": "matias_flyfishing",
+   "subreddit": "ClaudeCode",
+   "created_at": "2026-11-29T01:43:05.000Z",
+   "upvotes": 5,
+   "comments": 40,
+   "links": []
+  },
+  {
+   "url": "https://www.reddit.com/r/ClaudeCode/comments/1y85c22/global_context_injection/",
+   "title": "Global Context Injection",
+   "text": "[Tips & Workflows]",
+   "author": "Jazz-23",
+   "subreddit": "ClaudeCode",
+   "created_at": "2026-11-29T04:15:20.000Z",
+   "upvotes": 5,
+   "comments": 5,
+   "links": [
+    "https://github.com/Jazz23/global-context"
+   ]
+  }
+ ]
+}

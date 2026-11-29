@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { parseOldRedditListing } from "./collectors/inbox.ts";
 import { config } from "./config.ts";
 import { runCycle } from "./cycle.ts";
 import { Db } from "./db.ts";
@@ -26,7 +28,8 @@ const HELP = `Usage: node src/cli.ts <command>
   projects [n]        print the latest scan verdicts
   prompt [mode]       print the filled system prompt (scan | single_post | daily_digest | weekly_digest)
   sources             source health table
-  tg-check            does the bot see the channel, may it post and pin (read-only, posts nothing)`;
+  tg-check            does the bot see the channel, may it post and pin (read-only, posts nothing)
+  inbox-reddit <file> saved old.reddit listing (Ctrl+S, HTML only) → inbox/<today>-reddit.json (merged)`;
 
 const [cmd = "help", ...args] = process.argv.slice(2);
 
@@ -81,6 +84,18 @@ try {
     case "prompt":
       console.log(systemPrompt(config, (args[0] as "scan") ?? "scan"));
       break;
+    case "inbox-reddit": {
+      if (!args[0]) throw new Error("usage: inbox-reddit <saved-page.html>");
+      const items = parseOldRedditListing(readFileSync(args[0], "utf8"));
+      const file = `inbox/${new Date().toISOString().slice(0, 10)}-reddit.json`;
+      const prev = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { items: typeof items }).items : [];
+      const byUrl = new Map([...prev, ...items].map((i) => [i.url, i]));
+      mkdirSync("inbox", { recursive: true });
+      writeFileSync(file, `${JSON.stringify({ source: "reddit", collected_at: new Date().toISOString(), items: [...byUrl.values()] }, null, 1)}\n`);
+      console.log(`${items.length} on-topic posts → ${file} (${byUrl.size} in the file)`);
+      for (const i of items) console.log(`  ${String(i.upvotes).padStart(5)}↑ ${String(i.comments).padStart(4)}💬 r/${i.subreddit} ${i.title.slice(0, 90)}${i.links?.[0] ? ` → ${i.links[0]}` : ""}`);
+      break;
+    }
     case "tg-check": {
       const t = tg();
       console.log(t ? await t.check(config.TELEGRAM_CHANNEL_ID) : { ok: false, problems: ["TELEGRAM_BOT_TOKEN is empty"] });
