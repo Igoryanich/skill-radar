@@ -3,10 +3,30 @@ import { test } from "node:test";
 import { parseSkillsMp } from "../src/collectors/catalog.ts";
 import { loadConfig } from "../src/config.ts";
 import { Db } from "../src/db.ts";
-import { skillFacts, type Velocity } from "../src/pipeline/candidates.ts";
+import { buildCandidates, skillFacts, type Velocity } from "../src/pipeline/candidates.ts";
+import { storeItem } from "../src/pipeline/collect.ts";
 import { postDecision, type ProjectRow } from "../src/pipeline/editorial.ts";
-import { type Candidate, SCAN_VERSION } from "../src/pipeline/scan.ts";
+import { applyScan, type Candidate, SCAN_VERSION } from "../src/pipeline/scan.ts";
 import { Telegram } from "../src/telegram.ts";
+
+test("a new independent platform (a Reddit thread about the repo) gets the skill judged again at once", () => {
+  const db = new Db(":memory:");
+  const src = (key: string, platform: string) =>
+    ({ id: Number(db.run("INSERT INTO sources(key, name, kind, platform, url, focused, created_at) VALUES(?,?,?,?,?,1,?)", key, key, "x", platform, "https://example.org", new Date().toISOString()).lastInsertRowid), platform: platform as "github", focused: 1 });
+  const repo = "https://github.com/shifulegend/claude-ready";
+  storeItem(db, src("gh", "github"), { url: repo, title: "shifulegend/claude-ready", text: "skill", link: repo, links: [], createdAt: new Date(Date.now() - 20 * 3600_000).toISOString(), metrics: { stars: 76 } }, cfg);
+  db.run("INSERT INTO readmes(repo, fetched_at) VALUES('shifulegend/claude-ready', ?)", new Date().toISOString());
+  const first = buildCandidates(db, cfg);
+  applyScan(db, first, [cand({ project_keys: ["gh:shifulegend/claude-ready"], hype_score: 5, status: "digest_only" })], cfg);
+  assert.equal(buildCandidates(db, cfg).length, 0, "just judged, nothing new");
+  storeItem(db, { ...src("inbox", "reddit"), platform: "reddit" as "github" }, {
+    url: "https://www.reddit.com/r/ClaudeCode/comments/1/ready/", title: "one /claude-ready setup skill", text: "", link: repo, links: [repo],
+    createdAt: new Date(Date.now() - 19 * 3600_000).toISOString(), metrics: { upvotes: 100, comments: 4 },
+  }, cfg);
+  const again = buildCandidates(db, cfg);
+  assert.equal(again.length, 1);
+  assert.equal(again[0].velocity.platforms, 2);
+});
 
 // Fixes after the first live run (2026-11-29): new skills first, skillsmp's official API, Telegram check.
 

@@ -134,8 +134,9 @@ export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
   const projects = db.all<{
     key: string; url: string; last_scan_at: string | null; last_scan_metrics: string | null; hype_score: number | null;
     stage: string | null; status: string; post_count: number; last_post_at: string | null; published_metrics: string | null; version: number | null;
+    scanned_platforms: number | null;
   }>(
-    `SELECT key, url, json_extract(scan, '$.version') AS version, last_scan_at, last_scan_metrics, hype_score, stage, status, post_count, last_post_at, published_metrics
+    `SELECT key, url, json_extract(scan, '$.version') AS version, json_extract(scan, '$.velocity.platforms') AS scanned_platforms, last_scan_at, last_scan_metrics, hype_score, stage, status, post_count, last_post_at, published_metrics
      FROM projects WHERE merged_into IS NULL AND last_seen >= ?`,
     since,
   );
@@ -206,7 +207,9 @@ export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
     const headline = projectHeadline(db, p.key);
     // Rescan throttle: a project already judged recently is shown again only if it grew noticeably.
     // A verdict from an older prompt version is redone at once.
-    const stale = p.last_scan_at !== null && p.version !== SCAN_VERSION;
+    // A new independent platform since the last verdict (e.g. a Reddit thread about a repo) is exactly the reach
+    // signal the post threshold needs, so the skill is judged again at once, like a stale verdict.
+    const stale = p.last_scan_at !== null && (p.version !== SCAN_VERSION || v.platforms > (p.scanned_platforms ?? v.platforms));
     if (!stale && p.last_scan_at && p.last_scan_at >= hoursAgo(cfg.RESCAN_HOURS) && growthRatio(json(p.last_scan_metrics, {}), headline) < cfg.RESCAN_GROWTH)
       continue;
     if (!stale && p.status === "skip" && growthRatio(json(p.last_scan_metrics, {}), headline) < cfg.UPDATE_GROWTH) continue;
