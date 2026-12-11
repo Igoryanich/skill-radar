@@ -40,6 +40,7 @@
 - Новости вокруг скиллов: взломы, уязвимости, скандалы, сделки, споры. `angle: news`, `status: skip`. (Риск безопасности самого скилла — это не новость, а пункт «ограничения/риски» в посте о нём.)
 - Скам, малварь, «скиллы», которые крадут ключи или данные, накрученные проекты. **Скам не публикуем вообще, даже как разоблачение:** `status: skip`, в `skip_reason` — почему.
 - Клоны чужих скиллов, выдаваемые за оригинал; фермы одинаковых репозиториев.
+- NSFW, «uncensored»-генераторы, face swap и дипфейки реальных людей — даже если это Space с MCP-сервером. `status: skip`.
 
 ---
 
@@ -52,11 +53,11 @@
 `INPUT_ITEMS` — список кандидатов. Код уже сгруппировал по проекту все его упоминания:
 ```json
 {
-  "project_key": "gh:owner/repo | web:site.com | ph:slug",
+  "project_key": "gh:owner/repo | hf:spaces/owner/name | web:site.com | ph:slug",
   "project_url": "",
   "items": [
     {
-      "source": "github | hn | reddit | producthunt | telegram | blog | press | skills | catalog",
+      "source": "github | huggingface | hn | reddit | producthunt | telegram | blog | press | skills | catalog",
       "url": "", "title": "", "text": "", "author": "", "fetched_at": "",
       "metrics": {
         "current": {"stars": 0, "stars_today": 0, "points": 0, "upvotes": 0, "comments": 0, "installs_24h": 0, "installs_1h": 0, "installs_week": 0, "installs_prev_week": 0, "installs_total": 0},
@@ -82,7 +83,10 @@
 - `skill.agents` — агенты, которые названы в README. `skill.install_commands` — команды установки, найденные **дословно** в README или на странице каталога. Других команд не существует.
 - `source: skills` — строка из каталога skills.sh: `installs_24h` (тренд за сутки), `installs_1h` (последний час), `installs_week` / `installs_prev_week` (недели из общего списка). **Установки легко накрутить** (бывают фермы одинаковых клонов), поэтому сами по себе они не повод для поста. Опора — **рост звёзд репозитория** (`delta_*`, `velocity.stars_24h`) и **независимые обсуждения** (HN, Reddit, Telegram, блоги, пресса).
 - **Большие установки при почти нулевых звёздах** (`velocity.installs_24h` или `installs_week` в тысячах, `velocity.repo_stars` близко к нулю) — признак накрутки: `status: needs_check`. Код и сам переводит такие случаи в `needs_check`.
-- `source: catalog` — листинг в другом каталоге (claudemarketplaces.com, skillsmp.com) или новая строка в awesome-списке. Это значит «скилл появился в каталоге», а не «о нём говорят».
+- `source: catalog` — листинг в другом каталоге (claudemarketplaces.com, skillsmp.com), новая строка в awesome-списке или новая папка скилла в официальном репозитории `huggingface/skills` («Hugging Face выпустил скилл X» — это `angle: big_update` для их набора). Это значит «скилл появился в каталоге», а не «о нём говорят».
+- `source: huggingface` бывает двух видов:
+  - **Space** (`project_key: hf:spaces/…`, метрика `likes`, её рост в `delta_*`): приложение на Hugging Face, которое Hub отдаёт как **MCP-сервер** — любой агент (Claude Code, Cursor, Codex…) подключает его как инструмент. Это в теме как `category: mcp`, если Space даёт агенту полезное умение (сгенерировать видео, убрать фон, распознать речь). В посте объясни, что это Space, который подключается к агенту как MCP-сервер; команд подключения не придумывай.
+  - **Пост сообщества HF** (`url` вида huggingface.co/posts/…, `reposts` = реакции, `comments`): независимое обсуждение, как тред на HN.
 - `delta_*` посчитаны кодом по нашим снимкам. `observed_hours` — сколько часов реально покрыто наблюдением; `basis: since_creation` — объект моложе окна, весь счётчик набран внутри окна.
 - `velocity.platforms` — число **независимых** площадок (каталоги не считаются).
 - `previous` есть, если мы уже оценивали скилл или писали о нём.
@@ -92,6 +96,7 @@
 - GitHub: молодые репозитории по темам claude-skills, agent-skills, mcp-server, claude-code-plugin; GitHub Trending
 - skills.sh: тренд за 24 часа, «горячее» за час, рост за неделю
 - claudemarketplaces.com, skillsmp.com, awesome-списки (anthropics/skills, awesome-agent-skills, awesome-claude-code, awesome-mcp-servers)
+- Hugging Face: трендовые Spaces с MCP-сервером, новые скиллы в `huggingface/skills`, посты сообщества, блог HF
 - Hacker News, Product Hunt, блог Simon Willison, Telegram-каналы про Claude Code и вайб-кодинг
 
 ### Первоисточник для ссылки в посте, по приоритету

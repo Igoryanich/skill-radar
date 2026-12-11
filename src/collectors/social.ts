@@ -163,10 +163,71 @@ export function parseHf(jsonText: string, kind: "spaces" | "models"): RawItem[] 
   });
 }
 
+// Spaces that the Hub itself serves as MCP servers (tag "mcp-server": a Gradio app with mcp_server on) are
+// tools any agent can plug in. Trending ones are mostly image/video generators; NSFW, "uncensored" and face-swap
+// apps are dropped here (checked 2026-12-11: 3 of the top 8 were such).
+const HF_EXCLUDE = /uncensored|nsfw|nude|naked|face[-_ ]?swap|deepfake|undress|porn|hentai/i;
+
+export function dropExcluded(items: RawItem[]): RawItem[] {
+  return items.filter((i) => !HF_EXCLUDE.test(`${i.title} ${i.text}`));
+}
+
 export const huggingfaceCollector: Collector = {
   async collect(source) {
     const { text } = await fetchText(source.url, { headers: { Accept: "application/json" } });
-    return parseHf(text, /\/api\/spaces/.test(source.url) ? "spaces" : "models");
+    return dropExcluded(parseHf(text, /\/api\/spaces/.test(source.url) ? "spaces" : "models"));
+  },
+};
+
+// ── Hugging Face community posts (huggingface.co/api/posts): discussion of models, Spaces, tools ─────────────
+// Checked 2026-12-11: {socialPosts:[{slug, url:"/posts/<author>/<slug>", rawContent, author{name}, reactions[{count}],
+// numComments, publishedAt}], numTotalItems}. A post is a discussion (independent platform); its links attach it
+// to the skill / repo / Space it talks about. Not focused: only on-topic posts are kept by the topic filter.
+
+const hfPostsSchema = z.object({
+  socialPosts: z.array(
+    z.object({
+      url: z.string(),
+      rawContent: z.string().default(""),
+      author: z.object({ name: z.string() }).partial().optional(),
+      reactions: z.array(z.object({ count: z.number().optional() }).passthrough()).optional(),
+      numComments: z.number().optional(),
+      publishedAt: z.string().optional(),
+    }),
+  ),
+});
+
+export function parseHfPosts(jsonText: string): RawItem[] {
+  return hfPostsSchema.parse(JSON.parse(jsonText)).socialPosts.map((p) => {
+    const text = p.rawContent.replace(/\s+/g, " ").trim();
+    const links = [...new Set(text.match(URL_RE) ?? [])].map((l) => l.replace(/[.,;:!?)»]+$/, "")).slice(0, 20);
+    return {
+      url: `https://huggingface.co${p.url.startsWith("/") ? p.url : `/${p.url}`}`,
+      title: text.slice(0, 160) || "Hugging Face post",
+      text: text.slice(0, 2000),
+      author: p.author?.name,
+      links,
+      createdAt: parseDate(p.publishedAt),
+      // Reactions are a post's likes; counted as comments-like engagement, not as Space likes.
+      metrics: { reposts: (p.reactions ?? []).reduce((n, r) => n + (r.count ?? 0), 0), comments: p.numComments ?? 0 },
+    };
+  });
+}
+
+// The API serves 10 posts a page whatever `limit` says; pages are `p=0,1,2…` (checked 2026-12-11).
+export const hfPostsCollector: Collector = {
+  async collect(source) {
+    const pages = Number((JSON.parse(source.config || "{}") as { pages?: number }).pages ?? 3);
+    const out: RawItem[] = [];
+    for (let p = 0; p < pages; p++) {
+      const u = new URL(source.url);
+      u.searchParams.set("p", String(p));
+      const { text } = await fetchText(u.toString(), { headers: { Accept: "application/json" } });
+      const items = parseHfPosts(text);
+      out.push(...items);
+      if (items.length < 10) break;
+    }
+    return out;
   },
 };
 

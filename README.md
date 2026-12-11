@@ -15,6 +15,8 @@
   skills.sh — тренд за 24 часа, «горячее» за последний час, рост за неделю в общем списке (+ отметка «официальный»)
   claudemarketplaces.com — новые маркетплейсы плагинов Claude Code
   skillsmp.com — недавно обновлённые скиллы (официальный API, запросы «skill», «mcp», «claude»)
+  Hugging Face — трендовые Spaces с MCP-сервером (без NSFW/face swap), новые скиллы в huggingface/skills,
+           посты сообщества HF, блог HF
   awesome-списки — новые строки в anthropics/skills, awesome-agent-skills, awesome-claude-skills,
            awesome-claude-code, claude-plugins-official, awesome-mcp-servers
   Hacker News (skill, Claude Code, MCP, Show HN), Product Hunt, Simon Willison, 7 Telegram-каналов

@@ -71,6 +71,19 @@ sources:
   # inbox/<date>-reddit.json (collectors/inbox.ts). Snapshot counters, no 24h deltas.
   - { key: inbox-reddit, name: "Reddit (manual daily pass)", kind: inbox, platform: reddit, url: "file://inbox/reddit", focused: true }
 
+  # ── Hugging Face (owner's request 2026-12-11: watch HF fully; all checked live that day) ─────────────────
+  # Spaces the Hub serves as MCP servers (tag mcp-server): any agent can plug them in. Trending first; likes are
+  # snapshotted, so 24h like growth is measured. NSFW / face-swap apps are dropped in the collector.
+  - { key: hf-mcp-spaces, name: "Hugging Face Spaces: MCP servers (trending)", kind: huggingface, platform: huggingface, url: "https://huggingface.co/api/spaces?filter=mcp-server&sort=trendingScore&direction=-1&limit=40", focused: true }
+  # Official HF agent skills (★11.5k): a new folder in skills/ or mcp-skills/ = a newly published skill.
+  - { key: list-hf-skills, name: "huggingface/skills (new skill folders)", kind: github_list, platform: catalog, url: "https://github.com/huggingface/skills", focused: true, config: { dirs: [skills, mcp-skills] } }
+  # HF community posts, trending (3 pages × 10): discussion with links to Spaces, repos and skills. Keyword-filtered.
+  - { key: hf-posts, name: "Hugging Face community posts (trending)", kind: hf_posts, platform: huggingface, url: "https://huggingface.co/api/posts?sort=trending", config: { pages: 3 } }
+  # HF blog (RSS, ~77 recent posts on agents / MCP / skills). Keyword-filtered.
+  - { key: hf-blog, name: Hugging Face blog, kind: rss, platform: blog, url: "https://huggingface.co/blog/feed.xml" }
+  # Not used: daily papers (research, not skills), changelog (script-rendered page, no feed; its news reach the blog),
+  # Hub search for "skill" in models/datasets/Spaces (mostly HR "skill extraction" projects).
+
   # Product Hunt (Atom feed of the day's launches; general — only on-topic launches are kept).
   - { key: producthunt, name: Product Hunt, kind: rss, platform: producthunt, url: "https://www.producthunt.com/feed" }
   # Simon Willison writes about skills and MCP often; general feed, keyword-filtered.

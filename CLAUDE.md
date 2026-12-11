@@ -33,6 +33,9 @@ Differences from vibe-radar:
   --skill <id>` as collected data. `collectors/catalog.ts`: claudemarketplaces API, skillsmp official API v1
   (`/api/v1/skills/search`, anonymous, `q` required — its internal `/api/skills` refuses Node with 403), awesome-list
   README diff (`github_list`, baseline on first run, state in kv `collector:<key>`).
+- Hugging Face (owner, 2026-12-11): trending Spaces tagged `mcp-server` (kind huggingface; `social.dropExcluded`
+  drops NSFW / face-swap), new folders of `huggingface/skills` (`github_list` with `config.dirs`, `catalog.diffDirs`),
+  community posts (kind `hf_posts`, 10 per page, `p=` paging), HF blog RSS. Posts/blog are keyword-filtered.
 - Every cycle runs a read-only Telegram check (`Telegram.check`: getMe/getChat/getChatMember, also in DRY_RUN);
   a failure is logged as `telegram check failed` and shown in `runs.stats.telegram`. CLI: `node src/cli.ts tg-check`.
 - `items.extra` = `{official, install}` from catalogues; `readmes` table = excerpt, install commands found verbatim

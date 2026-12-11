@@ -152,13 +152,72 @@ export function diffList(markdown: string, list: string, state: CollectorState):
     });
 }
 
+/**
+ * Folders of a skills repo (huggingface/skills: skills/<name>, mcp-skills/<name>) compared with the previous run:
+ * a new folder is a newly published skill. Each becomes a sighting of the repo itself (link = repo), so the repo's
+ * project sees "new skill X" and the repo's own stars are measured as usual. First run = baseline.
+ */
+export function diffDirs(names: string[], repo: string, dir: string, state: CollectorState): RawItem[] {
+  const now = [...new Set(names)].sort();
+  const prev = state.get();
+  state.set(JSON.stringify(now));
+  if (prev === undefined) return [];
+  const before = new Set(JSON.parse(prev) as string[]);
+  const link = `https://github.com/${repo}`;
+  return now
+    .filter((n) => !before.has(n))
+    .slice(0, 20)
+    .map((name) => ({
+      url: `https://github.com/${repo}/tree/HEAD/${dir}/${name}`,
+      title: `${repo}: new skill «${name}» added to ${dir}/`,
+      text: `A new folder ${dir}/${name} appeared in ${repo} (a repository of agent skills).`,
+      author: repo.split("/")[0],
+      link,
+      links: [link],
+      createdAt: new Date().toISOString(),
+      metrics: {},
+    }));
+}
+
+const dirListing = z.array(z.object({ name: z.string(), type: z.string() }));
+
 export const githubListCollector: Collector = {
-  async collect(source, _cfg, state) {
+  async collect(source, cfg, state) {
     const m = ghRepo(source.url);
     if (!m) throw new Error("github_list: url must be https://github.com/owner/repo");
     const list = `${m[1]}/${m[2]}`;
-    const branch = (JSON.parse(source.config || "{}") as { branch?: string }).branch ?? "HEAD";
-    const { text } = await fetchText(`https://raw.githubusercontent.com/${list}/${branch}/README.md`);
+    const conf = JSON.parse(source.config || "{}") as { branch?: string; dirs?: string[] };
+    if (conf.dirs?.length) {
+      // Folder mode (GitHub contents API, one request per folder).
+      const out: RawItem[] = [];
+      for (const dir of conf.dirs) {
+        const { text } = await fetchText(`https://api.github.com/repos/${list}/contents/${dir}`, {
+          headers: {
+            Accept: "application/vnd.github+json",
+            ...(cfg.GITHUB_TOKEN ? { Authorization: `Bearer ${cfg.GITHUB_TOKEN}` } : {}),
+          },
+        });
+        const names = dirListing.parse(JSON.parse(text)).filter((e) => e.type === "dir").map((e) => e.name);
+        out.push(...diffDirs(names, list, dir, scoped(state, dir)));
+      }
+      return out;
+    }
+    const { text } = await fetchText(`https://raw.githubusercontent.com/${list}/${conf.branch ?? "HEAD"}/README.md`);
     return diffList(text, list, state);
   },
 };
+
+/** One kv entry holds the baselines of several folders: {"skills": "[…]", "mcp-skills": "[…]"}. */
+function scoped(state: CollectorState, key: string): CollectorState {
+  const all = () => {
+    try {
+      return JSON.parse(state.get() ?? "{}") as Record<string, string>;
+    } catch {
+      return {};
+    }
+  };
+  return {
+    get: () => all()[key],
+    set: (v) => state.set(JSON.stringify({ ...all(), [key]: v })),
+  };
+}

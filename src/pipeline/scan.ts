@@ -9,7 +9,7 @@ import { refreshReadmes } from "../readme.ts";
 import { nowIso } from "../util.ts";
 import { buildCandidates, type ProjectInput, type SkillFacts, suspectInstalls, type Velocity } from "./candidates.ts";
 
-export const SCAN_VERSION = 2;
+export const SCAN_VERSION = 3;
 // Oldest scan version whose verdicts follow the current channel concept (the weekly digest looks back 7 days,
 // so it must not drop a week of verdicts every time the prompt version is bumped).
 export const CONCEPT_VERSION = 1;
