@@ -20,10 +20,10 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "cycle = the usual run; digest-now = build and send today's digest right away"
+        description: "cycle = the usual run; digest-now = today's digest right away; spaces-now = Hugging Face MCP Spaces overview right away"
         type: choice
         default: cycle
-        options: [cycle, digest-now]
+        options: [cycle, digest-now, spaces-now]
 
 concurrency:
   group: radar-state   # one writer to the state branch at a time
@@ -76,13 +76,17 @@ jobs:
           fi
 
       - name: Cycle
-        if: inputs.task != 'digest-now'
+        if: inputs.task != 'digest-now' && inputs.task != 'spaces-now'
         run: node src/cli.ts cycle
 
       # A digest sent this way counts as today's: the evening run will not send a second one.
       - name: Digest now
         if: inputs.task == 'digest-now'
         run: node src/cli.ts digest && node src/cli.ts publish
+
+      - name: Spaces overview now
+        if: inputs.task == 'spaces-now'
+        run: node src/cli.ts spaces && node src/cli.ts publish
 
       - name: Latest texts (log)
         if: always()

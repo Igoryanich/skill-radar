@@ -3,7 +3,7 @@ import { type Db, json } from "../db.ts";
 import type { Llm } from "../llm.ts";
 import { hoursAgo, localDate, localHour, nowIso } from "../util.ts";
 import { allowedCommands, allowedLinks, channelPostLink, currentScan, type ProjectRow, selectedItem, trustedFacts, writeChecked } from "./editorial.ts";
-import { CONCEPT_VERSION, conceptSkip, type StoredScan } from "./scan.ts";
+import { CONCEPT_VERSION, conceptSkip, scan, type StoredScan } from "./scan.ts";
 
 const COLS = "id, key, name, url, scan, hype_score, stage, status, post_count, last_post_at, last_post_message_id, published_metrics";
 
@@ -159,4 +159,46 @@ export async function maybeWeekly(db: Db, llm: Llm, cfg: Config, force = false, 
   );
   db.kvSet(doneKey, day);
   return { queued: true, items: selected.length };
+}
+
+// ── Spaces overview (owner's request 2026-12-11): Hugging Face Spaces an agent can plug in as MCP servers ─────
+const SPACES_MIN_ITEMS = 3;
+const SPACES_MAX_ITEMS = 8;
+const SPACES_SCAN_LIMIT = 24;
+
+/** Judged HF Spaces worth the overview: current verdict, on concept, score ≥ DIGEST_THRESHOLD, last 72 h. */
+export function spacesSelection(db: Db, cfg: Config) {
+  return db
+    .all<ProjectRow>(
+      `SELECT ${COLS} FROM projects WHERE merged_into IS NULL AND key LIKE 'hf:spaces/%' AND last_scan_at >= ?
+         AND status IN ('publish_post','digest_only') AND hype_score >= ? ORDER BY hype_score DESC, last_scan_at DESC LIMIT 30`,
+      hoursAgo(72), cfg.DIGEST_THRESHOLD,
+    )
+    .filter((p) => currentScan(p) && conceptSkip(json<Scan>(p.scan, {} as Scan)) === null)
+    .slice(0, SPACES_MAX_ITEMS);
+}
+
+/**
+ * On demand (`node src/cli.ts spaces`, workflow task spaces-now): judge the trending MCP Spaces that have no
+ * current verdict yet, then write and queue "Spaces для агента" — what each one lets an agent do.
+ */
+export async function spacesOverview(db: Db, llm: Llm, cfg: Config, now = Date.now()) {
+  const judged = await scan(db, llm, cfg, { only: (k) => k.startsWith("hf:spaces/"), limit: SPACES_SCAN_LIMIT });
+  const top = spacesSelection(db, cfg);
+  if (top.length < SPACES_MIN_ITEMS) return { skipped: `only ${top.length} Spaces ≥ ${cfg.DIGEST_THRESHOLD}`, judged };
+  const selected = top.map((p) => selectedItem(db, p, cfg));
+  const res = await writeChecked(
+    llm, cfg, "spaces_digest",
+    `SELECTED_ITEMS (Spaces Hugging Face, которые подключаются к агенту как MCP-серверы; уже отсортированы по баллу):\n${JSON.stringify(selected)}`,
+    trustedFacts(selected), allowedLinks(selected), cfg.DIGEST_MAX_CHARS, new Date(now), { commands: allowedCommands(selected) },
+  );
+  if ("error" in res) return { error: res.error, judged };
+  const channel = cfg.DRY_RUN ? "dry-run" : cfg.TELEGRAM_CHANNEL_ID;
+  const day = localDate(cfg.TIMEZONE, new Date(now));
+  db.run(
+    `INSERT INTO publications(key, channel, kind, text, extra, status, priority, created_at) VALUES(?,?,?,?,?,?,?,?)
+     ON CONFLICT(key, channel) DO NOTHING`,
+    `spaces:${day}`, channel, "spaces", res.text, JSON.stringify({ link_preview_options: { is_disabled: true } }), "pending", 98, nowIso(),
+  );
+  return { queued: true, items: selected.length, judged };
 }

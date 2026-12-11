@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Config } from "./config.ts";
 import { localDate } from "./util.ts";
 
-export type Mode = "scan" | "single_post" | "daily_digest" | "weekly_digest";
+export type Mode = "scan" | "single_post" | "daily_digest" | "weekly_digest" | "spaces_digest";
 
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 

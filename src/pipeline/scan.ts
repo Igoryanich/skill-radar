@@ -82,10 +82,10 @@ const scanSchema = z.object({ candidates: z.array(candidateSchema) });
 const BATCH = 12;
 
 /** Ask the model to judge the current candidates; store its verdict on each project. */
-export async function scan(db: Db, llm: Llm, cfg: Config) {
+export async function scan(db: Db, llm: Llm, cfg: Config, opts: Parameters<typeof buildCandidates>[2] = {}) {
   // READMEs first: what the skill does, which agents, install commands — the scan should see them.
-  const readmes = await refreshReadmes(db, cfg, buildCandidates(db, cfg).map((p) => p.project_key));
-  const inputs = buildCandidates(db, cfg);
+  const readmes = await refreshReadmes(db, cfg, buildCandidates(db, cfg, opts).map((p) => p.project_key));
+  const inputs = buildCandidates(db, cfg, opts);
   if (!inputs.length) return { candidates: 0, readmes };
   let judged = 0;
   let merged = 0;
@@ -128,6 +128,7 @@ export function mergeVelocity(vs: Velocity[]): Velocity {
     hn_points: Math.max(a.hn_points, v.hn_points),
     reddit_upvotes: Math.max(a.reddit_upvotes, v.reddit_upvotes),
     hf_likes_24h: Math.max(a.hf_likes_24h, v.hf_likes_24h),
+    hf_trending: Math.max(a.hf_trending ?? 0, v.hf_trending ?? 0),
     installs_24h: Math.max(a.installs_24h, v.installs_24h),
     installs_week: Math.max(a.installs_week, v.installs_week),
     repo_stars: Math.max(a.repo_stars, v.repo_stars),

@@ -67,6 +67,7 @@ export interface Velocity {
   hn_points: number;
   reddit_upvotes: number;
   hf_likes_24h: number;
+  hf_trending?: number; // the Hub's own trendingScore of a Space — ranking only, never "anomalous speed"
   installs_24h: number; // skills.sh (site's own figure, gameable) — context and ranking only
   installs_week: number;
   repo_stars: number; // current total stars of the repo (for the gamed-installs check); -1 = not measured yet
@@ -82,6 +83,9 @@ export function preScore(v: Velocity): number {
     v.hn_points / 40 +
     v.reddit_upvotes / 100 +
     v.hf_likes_24h / 40 +
+    // A Space high in the Hub's own trending list is looked at before its 24h like growth can be measured
+    // (trendingScore ≈ 20–150 for the top MCP Spaces on 2026-12-11).
+    Math.min((v.hf_trending ?? 0) / 20, 3) +
     Math.max(0, v.platforms - 1) * 1.5 +
     Math.min(v.mentions, 5) +
     // A catalogue listing gets a skill looked at once, never more than that: installs are gamed.
@@ -129,7 +133,8 @@ export function skillFacts(
   };
 }
 
-export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
+/** `only` limits the candidates to some project keys (the Spaces overview judges HF Spaces on its own). */
+export function buildCandidates(db: Db, cfg: Config, opts: { only?: (key: string) => boolean; limit?: number } = {}): ProjectInput[] {
   const since = hoursAgo(cfg.ITEM_WINDOW_HOURS);
   const projects = db.all<{
     key: string; url: string; last_scan_at: string | null; last_scan_metrics: string | null; hype_score: number | null;
@@ -198,6 +203,7 @@ export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
       } else if (it.source === "huggingface") {
         const l = num(d.likes);
         v.hf_likes_24h = Math.max(v.hf_likes_24h, l);
+        v.hf_trending = Math.max(v.hf_trending ?? 0, num(c.trending_score));
         if (l > 0) v.measured = true;
       } else if (it.source === "skills") {
         v.installs_24h = Math.max(v.installs_24h, num(c.installs_24h));
@@ -232,7 +238,8 @@ export function buildCandidates(db: Db, cfg: Config): ProjectInput[] {
     });
   }
   return out
+    .filter((c) => !opts.only || opts.only(c.project_key))
     .sort((a, b) => b.pre - a.pre)
-    .slice(0, cfg.MAX_SCAN_CANDIDATES)
+    .slice(0, opts.limit ?? cfg.MAX_SCAN_CANDIDATES)
     .map(({ pre: _pre, ...rest }) => rest);
 }

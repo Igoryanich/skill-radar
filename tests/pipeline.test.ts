@@ -242,7 +242,7 @@ test("digest: built once a day from scanned skills", async () => {
 });
 
 test("system prompt: every variable is filled, thresholds come from config", () => {
-  for (const mode of ["scan", "single_post", "daily_digest", "weekly_digest"] as const) {
+  for (const mode of ["scan", "single_post", "daily_digest", "weekly_digest", "spaces_digest"] as const) {
     const p = systemPrompt(cfg, mode);
     assert.doesNotMatch(p, /\{\{/);
     assert.match(p, /HyperFrames/);

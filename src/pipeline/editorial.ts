@@ -140,7 +140,7 @@ export function allowedCommands(selected: { skill?: SkillFacts }[]): string[] {
 export async function writeChecked(
   llm: Llm,
   cfg: Config,
-  mode: "single_post" | "daily_digest" | "weekly_digest",
+  mode: "single_post" | "daily_digest" | "weekly_digest" | "spaces_digest",
   user: string,
   data: unknown,
   links: Set<string>,

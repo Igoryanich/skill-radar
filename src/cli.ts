@@ -7,7 +7,7 @@ import { Llm } from "./llm.ts";
 import { log } from "./log.ts";
 import { buildCandidates } from "./pipeline/candidates.ts";
 import { collectAll, refreshTrackedRepos } from "./pipeline/collect.ts";
-import { maybeDigest, maybeWeekly } from "./pipeline/digest.ts";
+import { maybeDigest, maybeWeekly, spacesOverview } from "./pipeline/digest.ts";
 import { queuePosts } from "./pipeline/editorial.ts";
 import { drain } from "./pipeline/publish.ts";
 import { scan } from "./pipeline/scan.ts";
@@ -23,6 +23,7 @@ const HELP = `Usage: node src/cli.ts <command>
   posts-queue         choose and write this run's posts
   digest              build today's digest now (ignores the hour)
   weekly              build the weekly digest (top of the last 7 days) now
+  spaces              judge trending Hugging Face MCP Spaces and queue the "Spaces for your agent" overview
   publish             deliver pending publications
   posts [n]           print the latest n generated texts
   projects [n]        print the latest scan verdicts
@@ -57,6 +58,9 @@ try {
       break;
     case "digest":
       console.log(await maybeDigest(db, llm, config, true));
+      break;
+    case "spaces":
+      console.log(await spacesOverview(db, llm, config));
       break;
     case "weekly":
       console.log(await maybeWeekly(db, llm, config, true));
